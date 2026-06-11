@@ -15,4 +15,9 @@ create index if not exists waitlist_platform_idx on public.waitlist (platform);
 
 alter table public.waitlist enable row level security;
 
--- No public read/update/delete policies — inserts go through the Next.js API using the service role key.
+-- Allow waitlist signups from the browser (anon key). No public read/update/delete.
+create policy "Allow public waitlist insert"
+  on public.waitlist
+  for insert
+  to anon, authenticated
+  with check (true);

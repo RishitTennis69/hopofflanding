@@ -5,6 +5,7 @@ import { useState, FormEvent } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import { fadeInUp } from "@/lib/motion";
+import { createBrowserClient } from "@/lib/supabase/client";
 
 const referralOptions = [
   "TikTok",
@@ -35,27 +36,35 @@ export default function JoinPage() {
     setError("");
 
     try {
-      const res = await fetch("/api/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: data.get("name"),
-          phone: data.get("phone"),
-          platform,
-          referral: data.get("referral"),
-        }),
+      const name = String(data.get("name") ?? "").trim();
+      const phone = String(data.get("phone") ?? "").trim();
+      const referral = String(data.get("referral") ?? "").trim();
+
+      if (name.length < 2) {
+        setError("Please enter your full name.");
+        return;
+      }
+
+      const supabase = createBrowserClient();
+      const { error: insertError } = await supabase.from("waitlist").insert({
+        name,
+        phone,
+        platform,
+        referral_source: referral,
       });
 
-      const json = (await res.json()) as { error?: string };
-
-      if (!res.ok) {
-        setError(json.error ?? "Something went wrong. Please try again.");
+      if (insertError) {
+        if (insertError.code === "23505") {
+          setError("This phone number is already on the waitlist.");
+        } else {
+          setError("Could not save your signup. Try again.");
+        }
         return;
       }
 
       setSubmitted(true);
     } catch {
-      setError("Network error. Check your connection and try again.");
+      setError("Setup error — check Supabase env vars and try again.");
     } finally {
       setLoading(false);
     }
